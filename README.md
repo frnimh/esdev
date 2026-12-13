@@ -175,6 +175,20 @@ plain text for CAT tables. Use the CLI for the full body. History stays in
 memory for the session (100 queries and up to 50 recent response pairs with
 a 4 MiB target). Switching clusters clears it.
 
+## Releases
+
+Push a version tag from a commit that includes the release workflow.
+
+```sh
+git tag -a v1.0.0 -m "Release v1.0.0"
+git push origin v1.0.0
+```
+
+GitHub Actions runs the tests and publishes binaries for Linux, Windows, and
+macOS (`darwin`) on AMD64 and ARM64. Download the matching binary and its
+SHA-256 checksum from the release. On Linux and macOS, make the downloaded
+binary executable with `chmod +x` before running it.
+
 ## Tests
 
 `go test ./...` runs unit tests. Use `make test` with Go 1.27 or newer for
