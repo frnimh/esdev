@@ -1,0 +1,23 @@
+{
+  "connections": [
+    {
+      "id": 1,
+      "name": "local",
+      "host": "localhost",
+      "port": 9200
+    },
+    {
+      "id": 2,
+      "name": "prod-elk",
+      "host": "es.example.com",
+      "port": 9243,
+      "use_tls": true,
+      "read_only": true,
+      "api_key_env": "PROD_ES_API_KEY"
+    }
+  ],
+  "settings": {
+    "layout": "side-by-side",
+    "enter_sends": true
+  }
+}
