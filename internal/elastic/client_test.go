@@ -45,6 +45,7 @@ func TestRun(t *testing.T) {
 		profile config.Connection
 		auth    string
 	}{
+		{"stored password", config.Connection{Username: "user", Password: "demo"}, "Basic dXNlcjpkZW1v"},
 		{"basic", config.Connection{Username: "user", PasswordEnv: "TEST_ES_SECRET"}, "Basic dXNlcjpkZW1v"},
 		{"bearer", config.Connection{BearerEnv: "TEST_ES_SECRET"}, "Bearer demo"},
 		{"api key", config.Connection{APIKeyEnv: "TEST_ES_SECRET"}, "ApiKey demo"},
@@ -85,5 +86,26 @@ func TestCancellation(t *testing.T) {
 	cancel()
 	if res := c.Run(ctx, Request{Method: "GET", Path: "/"}); res.Err == nil {
 		t.Error("expected cancellation")
+	}
+}
+
+func TestAllowInsecureIsPerCluster(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		allow bool
+	}{{"self signed", true}, {"verified", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c, err := New(config.Connection{Name: "test", Host: "localhost", Port: 9200, UseTLS: true, TLS: &config.TLS{SkipVerify: tc.allow}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer c.Close()
+			tr := c.http.Transport.(*http.Transport)
+			if tr.TLSClientConfig.InsecureSkipVerify != tc.allow {
+				t.Fatal("wrong TLS verification setting")
+			}
+		})
 	}
 }

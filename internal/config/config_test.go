@@ -17,7 +17,9 @@ func TestLoad(t *testing.T) {
 		{"empty", `{"connections":[]}`, false},
 		{"duplicate", `{"connections":[{"name":"a","host":"a"},{"name":"a","host":"b"}]}`, true},
 		{"url", `{"connections":[{"name":"a","host":"http://a"}]}`, true},
-		{"secret", `{"connections":[{"name":"a","host":"a","password":"do-not-print"}]}`, true},
+		{"local password", `{"connections":[{"name":"a","host":"a","username":"u","password":"do-not-print"}]}`, false},
+		{"two passwords", `{"connections":[{"name":"a","host":"a","username":"u","password":"do-not-print","password_env":"A"}]}`, true},
+		{"missing username", `{"connections":[{"name":"a","host":"a","password":"do-not-print"}]}`, true},
 		{"bad layout", `{"connections":[],"settings":{"layout":"verticalish"}}`, true},
 		{"truncated", `{"connect`, true},
 	} {

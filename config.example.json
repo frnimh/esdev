@@ -14,6 +14,18 @@
       "use_tls": true,
       "read_only": true,
       "api_key_env": "PROD_ES_API_KEY"
+    },
+    {
+      "id": 3,
+      "name": "dev-tls",
+      "host": "localhost",
+      "port": 9243,
+      "use_tls": true,
+      "tls_config": {
+        "insecure_skip_verify": false
+      },
+      "username": "elastic",
+      "password": "replace-with-local-password"
     }
   ],
   "settings": {

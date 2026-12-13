@@ -21,6 +21,35 @@ type Request struct {
 	Method, Path, Body string
 }
 
+func supportedMethod(method string) bool {
+	switch strings.ToUpper(method) {
+	case "GET", "HEAD", "PUT", "POST", "DELETE", "PATCH", "OPTIONS":
+		return true
+	}
+	return false
+}
+
+// StartsRequest also recognizes unfinished headers and mistyped verbs so they
+// cannot accidentally become part of the preceding request's body.
+func StartsRequest(line string) bool {
+	fields := strings.Fields(line)
+	if len(fields) == 0 {
+		return false
+	}
+	if supportedMethod(fields[0]) {
+		return true
+	}
+	if len(fields) < 2 || !strings.HasPrefix(fields[1], "/") {
+		return false
+	}
+	for _, ch := range fields[0] {
+		if !(ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z') {
+			return false
+		}
+	}
+	return true
+}
+
 func Parse(input string) (Request, error) {
 	line, body, _ := strings.Cut(strings.TrimSpace(input), "\n")
 	fields := strings.Fields(line)
@@ -28,9 +57,7 @@ func Parse(input string) (Request, error) {
 		return Request{}, errors.New("use METHOD /path with an optional body on the next line")
 	}
 	r := Request{strings.ToUpper(fields[0]), fields[1], body}
-	switch r.Method {
-	case "GET", "HEAD", "PUT", "POST", "DELETE", "PATCH", "OPTIONS":
-	default:
+	if !supportedMethod(r.Method) {
 		return Request{}, fmt.Errorf("unknown method %q", r.Method)
 	}
 	if !strings.HasPrefix(r.Path, "/") || strings.HasPrefix(r.Path, "//") || strings.ContainsAny(r.Path, "#\\") {
@@ -74,7 +101,7 @@ func New(c config.Connection) (*Client, error) {
 		}
 		tr.TLSClientConfig = tc
 	}
-	var auth string
+	auth := c.Password
 	for _, key := range []string{c.PasswordEnv, c.APIKeyEnv, c.BearerEnv} {
 		if key != "" {
 			auth = os.Getenv(key)

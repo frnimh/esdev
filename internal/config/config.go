@@ -38,6 +38,7 @@ type Connection struct {
 	Host        string `json:"host"`
 	Port        int    `json:"port"`
 	Username    string `json:"username,omitempty"`
+	Password    string `json:"password,omitempty"`
 	PasswordEnv string `json:"password_env,omitempty"`
 	APIKeyEnv   string `json:"api_key_env,omitempty"`
 	BearerEnv   string `json:"bearer_token_env,omitempty"`
@@ -69,7 +70,10 @@ func (c Connection) Validate() error {
 	if c.Port < 1 || c.Port > 65535 {
 		return errors.New("port must be 1–65535")
 	}
-	if c.PasswordEnv != "" && c.Username == "" {
+	if c.Password != "" && c.PasswordEnv != "" {
+		return errors.New("choose a single password source")
+	}
+	if (c.Password != "" || c.PasswordEnv != "") && c.Username == "" {
 		return errors.New("password requires a username")
 	}
 	n := 0
@@ -134,7 +138,7 @@ func Load(path string) (Config, error) {
 	seen := map[string]bool{}
 	for i := range cfg.Connections {
 		c := &cfg.Connections[i]
-		for _, field := range []string{"password", "api_key", "bearer_token"} {
+		for _, field := range []string{"api_key", "bearer_token"} {
 			if v := string(profiles[i][field]); v != "" && v != `""` && v != "null" {
 				return cfg, fmt.Errorf("%s: use %s_env with an environment variable name instead of %s", c.Name, field, field)
 			}

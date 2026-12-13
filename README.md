@@ -25,11 +25,12 @@ In the form, use Tab to advance, Space to toggle, Ctrl+U to clear a field,
 Esc to save, or Ctrl+C to cancel. A request runs only when you send it or
 open cluster details.
 
-## Write a request
+## Work with multiple requests
 
 Start with a method and path. Put an optional body on subsequent lines. Paste
-the full block, or press Shift+Enter after the first line. Enter sends the
-whole editor as one request by default.
+the full block, or use Shift+Enter or Ctrl+J for new lines. In side-by-side
+and stacked layouts, start each request on its own line. Blank lines between
+requests are optional.
 
 ```http
 GET /metrics-elasticsearch.stack_monitoring.*/_search
@@ -37,12 +38,24 @@ GET /metrics-elasticsearch.stack_monitoring.*/_search
   "size": 1,
   "sort": [{"@timestamp": "desc"}]
 }
+
+GET /_cluster/health?pretty
 ```
+
+Click on a character or use the arrow keys to position the cursor. The ▶
+marks the active request. The pane title shows its starting line, even when
+the header has scrolled out of view. Press **Enter** to send just that request.
+For example, click inside `"sort"` to run the search, or anywhere on the
+health line to send only the health check. Both stay in the editor.
+
+The mouse wheel scrolls the pane under the pointer. Clicking the response
+focuses it for keyboard scrolling. Click the editor to resume editing.
+Terminal mode uses one request per prompt.
 
 Open **Settings** to choose a layout. Side by side puts the editor on the
 left and the response on the right. Stacked puts the editor above the
 response. Terminal appends each request and response above the next prompt.
-The second setting swaps Enter and Ctrl+Enter (Cmd+Enter on macOS).
+The second setting swaps Enter and Ctrl+Enter.
 Select a row with ↑/↓, change it with ←/→, and press Esc to save globally.
 
 | Action | Shortcut | Alternative |
@@ -61,10 +74,9 @@ Select a row with ↑/↓, change it with ←/→, and press Esc to save globall
 | Clear input or output | Ctrl+U / Ctrl+L | |
 | Cancel an in-flight HTTP request | Ctrl+C | |
 
-On macOS, use **Cmd** for the menu shortcuts and modified Enter. Ctrl also
-works. Some terminal emulators intercept Cmd+Q, Cmd+H or Cmd+D, or send a
-plain Enter event for all Enter combinations. Use the alternatives above if
-that happens. When entering a request with a body in a new terminal, check
+Use **Ctrl** on macOS too. Some terminal emulators send a plain Enter event
+for all Enter combinations. Use Ctrl+J for a new line and F5 to send in
+those terminals. When entering a request with a body in a new terminal, check
 modified Enter on a blank line first. Bracketed paste inserts text without
 sending it. Cancelling an HTTP request does not undo work on the server.
 
@@ -106,21 +118,26 @@ Use a unique name, a hostname or IP without a scheme, and a port (default 9200).
 `settings.layout` accepts `side-by-side`, `stacked`, or `terminal`.
 `settings.enter_sends` defaults to true.
 
-Choose one authentication method per cluster. Enter the **environment variable
-name** in the form or JSON. Supply its value to the process via your shell or
-secret manager.
+Choose one authentication method per cluster. For basic auth, enter the
+username and password directly in the profile. The form masks the password.
+Saving writes it in **plain text** to the local JSON file (mode `0600`).
+Keep that file private. Existing environment-based credentials still work.
+For fields ending in `_env`, enter the name of the environment variable.
 
 | Method | Fields |
 | --- | --- |
-| Basic | `username` and `password_env` |
+| Basic | `username` and either `password` or `password_env` |
 | API key | `api_key_env` holding the encoded key without the ApiKey prefix |
 | Bearer | `bearer_token_env` holding the token without the Bearer prefix |
 
 Use `use_tls: true` for HTTPS. The optional `tls_config` object accepts
 `ca_file`, `cert_file`, `key_file`, `server_name` and `insecure_skip_verify`.
-Leave certificate verification enabled. A client certificate requires its
-matching key. `read_only: true` allows only GET and HEAD, including GET with
-a search body. Use cluster permissions to enforce access.
+For a self-signed certificate, supply a trusted CA file or enable **Allow
+insecure** in the cluster form. This toggle enables HTTPS and sets
+`tls_config.insecure_skip_verify` to true for this cluster. It disables
+certificate and hostname verification. It defaults to off.
+A client certificate requires its matching key. `read_only: true` allows only
+GET and HEAD, including GET with a search body. Use cluster permissions to enforce access.
 
 The TUI previews the first 1 MiB per response, highlights JSON and displays
 plain text for CAT tables. Use the CLI for the full body. History stays in

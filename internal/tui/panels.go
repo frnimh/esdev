@@ -101,9 +101,11 @@ const (
 	hostField
 	portField
 	tlsField
+	insecureField
 	readonlyField
 	userField
 	passField
+	passEnvField
 	apiField
 	bearerField
 	caField
@@ -112,7 +114,7 @@ const (
 	fieldCount
 )
 
-var labels = [fieldCount]string{"Name", "Host", "Port", "TLS", "Read only", "Username", "Password env", "API key env", "Bearer env", "CA file", "Client cert", "Client key"}
+var labels = [fieldCount]string{"Name", "Host", "Port", "TLS", "Allow insecure", "Read only", "Username", "Password", "Password env", "API key env", "Bearer env", "CA file", "Client cert", "Client key"}
 
 type connectionForm struct {
 	editing bool
@@ -131,12 +133,17 @@ func (m *model) openForm(edit bool) {
 	}
 	m.active = profile
 	m.form = connectionForm{editing: edit}
-	values := [fieldCount]string{c.Name, c.Host, strconv.Itoa(c.Port), strconv.FormatBool(c.UseTLS), strconv.FormatBool(c.ReadOnly), c.Username, c.PasswordEnv, c.APIKeyEnv, c.BearerEnv, opts.CAFile, opts.CertFile, opts.KeyFile}
+	values := [fieldCount]string{c.Name, c.Host, strconv.Itoa(c.Port), strconv.FormatBool(c.UseTLS), strconv.FormatBool(opts.SkipVerify), strconv.FormatBool(c.ReadOnly), c.Username, c.Password, c.PasswordEnv, c.APIKeyEnv, c.BearerEnv, opts.CAFile, opts.CertFile, opts.KeyFile}
 	for i, s := range values {
-		m.form.fields[i].set(single(s))
+		if i != passField {
+			s = single(s)
+		}
+		m.form.fields[i].set(s)
 	}
 }
-func (f *connectionForm) toggle() bool { return f.index == tlsField || f.index == readonlyField }
+func (f *connectionForm) toggle() bool {
+	return f.index == tlsField || f.index == insecureField || f.index == readonlyField
+}
 func (f *connectionForm) paste(s string) {
 	if !f.toggle() {
 		f.fields[f.index].insert(s)
@@ -159,7 +166,14 @@ func (m *model) formKey(key, text string) {
 	default:
 		if f.toggle() {
 			if key == "space" || key == "left" || key == "right" {
-				b.set(strconv.FormatBool(f.value(f.index) != "true"))
+				enabled := f.value(f.index) != "true"
+				b.set(strconv.FormatBool(enabled))
+				if f.index == insecureField && enabled {
+					f.fields[tlsField].set("true")
+				}
+				if f.index == tlsField && !enabled {
+					f.fields[insecureField].set("false")
+				}
 			}
 		} else {
 			b.key(key, text)
@@ -185,13 +199,15 @@ func (m *model) saveForm() {
 	c.UseTLS = f.value(tlsField) == "true"
 	c.ReadOnly = f.value(readonlyField) == "true"
 	c.Username = f.value(userField)
-	c.PasswordEnv = f.value(passField)
+	c.Password = string(f.fields[passField].text)
+	c.PasswordEnv = f.value(passEnvField)
 	c.APIKeyEnv = f.value(apiField)
 	c.BearerEnv = f.value(bearerField)
 	opts := config.TLS{}
 	if c.TLS != nil {
 		opts = *c.TLS
 	}
+	opts.SkipVerify = f.value(insecureField) == "true"
 	opts.CAFile = f.value(caField)
 	opts.CertFile = f.value(certField)
 	opts.KeyFile = f.value(keyField)
@@ -222,7 +238,6 @@ func (m *model) saveForm() {
 }
 
 func (m *model) panelLines() []string {
-	mod := modifier()
 	switch m.active {
 	case quit:
 		return []string{" Quit esdev?", "", " " + hint("Enter / y", "Quit") + "    " + hint("Esc / n", "Stay")}
@@ -231,12 +246,15 @@ func (m *model) panelLines() []string {
 	case profile:
 		lines := []string{}
 		for i, label := range labels {
-			val := m.form.value(i)
+			b := m.form.fields[i]
+			if i == passField {
+				b.text = []rune(strings.Repeat("•", len(b.text)))
+			}
+			val := string(b.text)
 			lead := "  "
 			if i == m.form.index {
 				lead = paint(mint, "› ")
 				if !m.form.toggle() {
-					b := m.form.fields[i]
 					val = b.cursor()
 					width := min(m.w-4, 86) - 20
 					if start := ansi.StringWidth(string(b.text[:b.pos])) - width + 3; start > 0 {
@@ -248,7 +266,14 @@ func (m *model) panelLines() []string {
 			}
 			lines = append(lines, lead+pad(label, 16)+val)
 		}
-		return append(lines, "", paint(dim, "  Use environment variable names for credentials."))
+		note := "  Password is stored in plain text in config.json."
+		if m.form.index == insecureField {
+			note = "  Allow insecure skips TLS certificate verification."
+		}
+		if m.form.index >= passEnvField && m.form.index <= bearerField {
+			note = "  Env fields take environment variable names."
+		}
+		return append(lines, "", paint(dim, note))
 	case settings:
 		layout := map[string]string{config.Side: "Side by side", config.Stack: "Stacked", config.Terminal: "Terminal"}[m.cfg.Settings.Layout]
 		send, newline := m.enterKeys()
@@ -263,19 +288,23 @@ func (m *model) panelLines() []string {
 	case help:
 		send, newline := m.enterKeys()
 		return []string{
-			paint(mint, "  CONSOLE"), "  " + pad(send+" / F5", 23) + "Send request", "  " + pad(newline, 23) + "New line",
+			paint(mint, "  CONSOLE"),
+			"  Click or move the cursor to select a request.",
+			"  In split layouts, ▶ marks the request to send.",
+			"  Mouse wheel            Scroll the pane under the pointer",
+			"  " + pad(send+" / F5", 23) + "Send request", "  " + pad(newline, 23) + "New line",
 			"  Shift+Enter / Ctrl+J   Always insert a new line",
 			"  Tab                    Focus response or editor",
 			"  PgUp / PgDn            Scroll output",
 			"  Ctrl+P / Ctrl+N        Previous / next query",
 			"  Ctrl+U / Ctrl+L        Clear input / output",
 			"  Ctrl+C                 Cancel request",
-			"  " + pad(mod+"K / F2", 23) + "Return to clusters and clear session",
+			"  " + pad("Ctrl+K / F2", 23) + "Return to clusters and clear session",
 			"", paint(mint, "  WORKSPACE"),
-			"  " + pad(mod+"S / F3", 23) + "Settings",
-			"  " + pad(mod+"D / F4", 23) + "Cluster details",
-			"  " + pad(mod+"H / F1", 23) + "Help",
-			"  " + pad(mod+"Q / F10", 23) + "Quit immediately",
+			"  " + pad("Ctrl+S / F3", 23) + "Settings",
+			"  " + pad("Ctrl+D / F4", 23) + "Cluster details",
+			"  " + pad("Ctrl+H / F1", 23) + "Help",
+			"  " + pad("Ctrl+Q / F10", 23) + "Quit immediately",
 			"  Esc                    Save and close a panel",
 			"  Esc twice              Confirm quit",
 			"", paint(mint, "  EXAMPLE"), "  GET /logs-*/_search", `  {"size": 5, "query": {"match_all": {}}}`,

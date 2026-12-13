@@ -27,6 +27,9 @@ func (m *model) View() tea.View {
 	}
 	v := tea.NewView(strings.Join(rows, "\n"))
 	v.AltScreen = true
+	if m.client != nil && m.active == none {
+		v.MouseMode = tea.MouseModeCellMotion
+	}
 	v.KeyboardEnhancements.ReportAlternateKeys = true
 	return v
 }
@@ -95,7 +98,7 @@ func (m *model) picker() []string {
 }
 
 func (m *model) enterKeys() (string, string) {
-	plain, modified := "Enter", modifier()+"Enter"
+	plain, modified := "Enter", "Ctrl+Enter"
 	if m.cfg.Settings.EnterSends {
 		return plain, modified
 	}
@@ -122,8 +125,10 @@ func (m *model) console() []string {
 	if m.requestCancel != nil {
 		info = paint(gold, "Sending…")
 	}
+	lw, lh := m.editorSize()
+	view := m.editor.layout(lw-2, lh-2, m.terminal())
+	edit := view.lines(m.editor)
 	if m.terminal() {
-		edit := m.editor.lines(w-2, h-2, true)
 		count := h - 2
 		end := len(m.output) + len(edit) - m.offset
 		start := max(0, end-count)
@@ -133,11 +138,15 @@ func (m *model) console() []string {
 		}
 		rows = append(rows, frame("Terminal", "", lines, w, h, !m.responseFocus)...)
 	} else {
-		lw, rw, lh, rh := w/2, w-w/2, h, h
+		rw, rh := w-lw, h
 		if m.cfg.Settings.Layout == config.Stack {
-			lw, rw, lh, rh = w, w, h/2, h-h/2
+			rw, rh = w, h-lh
 		}
-		left := frame("Request", "", m.editor.lines(lw-2, lh-2, false), lw, lh, !m.responseFocus)
+		active := ""
+		if view.activeLine > 0 {
+			active = paint(mint, fmt.Sprintf("line %d", view.activeLine))
+		}
+		left := frame("Request", active, edit, lw, lh, !m.responseFocus)
 		out := m.output[min(len(m.output), m.offset):]
 		if len(m.records) == 0 && m.requestCancel == nil {
 			out = []string{"", paint(dim, "  Ready for a request"), "", "  " + hint(send, "Send") + "    " + hint("F1", "Help")}
@@ -162,8 +171,8 @@ func (m *model) console() []string {
 	if m.message != "" {
 		status = paint(gold, single(m.message))
 	}
-	mod := modifier()
-	tools := hint(mod+"S", "Settings") + "   " + hint(mod+"D", "Details") + "   " + hint(mod+"H", "Help") + "   " + hint(mod+"Q", "Quit")
+
+	tools := hint("Ctrl+S", "Settings") + "   " + hint("Ctrl+D", "Details") + "   " + hint("Ctrl+H", "Help") + "   " + hint("Ctrl+Q", "Quit")
 	if !m.terminal() && len(m.output) > m.page() {
 		status = spread(" "+status, fmt.Sprintf(" %d–%d / %d ", m.offset+1, min(m.offset+m.page(), len(m.output)), len(m.output)), w)
 	} else {

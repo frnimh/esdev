@@ -176,3 +176,52 @@ func TestSanitize(t *testing.T) {
 		t.Fatal("expected highlighted JSON")
 	}
 }
+
+func TestPasswordAndInsecureTLS(t *testing.T) {
+	t.Parallel()
+	m := testModel(t)
+	m.openForm(true)
+	m.form.index = insecureField
+	m.formKey("space", "")
+	m.form.index = userField
+	m.formKey("u", "user")
+	m.formKey("tab", "")
+	const password = " padded-secret! "
+	m.Update(tea.PasteMsg{Content: password})
+	for range 2 {
+		if v := ansi.Strip(m.View().Content); strings.Contains(v, "padded-secret") || !strings.Contains(v, "•••") {
+			t.Fatal("password was not masked")
+		}
+		m.formKey("tab", "")
+	}
+	m.formKey("esc", "")
+	cfg, err := config.Load(m.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := cfg.Connections[0]
+	if c.Username != "user" || c.Password != password || !c.UseTLS || c.TLS == nil || !c.TLS.SkipVerify {
+		t.Fatal("profile did not persist")
+	}
+	m.openForm(true)
+	m.form.index = insecureField
+	m.formKey("space", "")
+	m.formKey("esc", "")
+	c = m.cfg.Connections[0]
+	if !c.UseTLS || c.TLS != nil && c.TLS.SkipVerify || c.Password != password {
+		t.Fatal("unexpected changes after re-enabling verification")
+	}
+}
+
+func TestControlShortcuts(t *testing.T) {
+	t.Parallel()
+	m := testModel(t)
+	m.connect()
+	for _, p := range []panel{none, settings, help} {
+		m.active = p
+		v := ansi.Strip(m.View().Content)
+		if strings.Contains(v, "Cmd+") || !strings.Contains(v, "Ctrl+Enter") {
+			t.Fatalf("wrong shortcuts: %s", v)
+		}
+	}
+}

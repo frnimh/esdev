@@ -3,7 +3,6 @@ package tui
 import (
 	"context"
 	"fmt"
-	"runtime"
 	"strings"
 	"time"
 
@@ -89,6 +88,17 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
 		m.reflow()
+	case tea.MouseClickMsg:
+		if msg.Button == tea.MouseLeft {
+			m.mouse(msg.X, msg.Y, 0)
+		}
+	case tea.MouseWheelMsg:
+		switch msg.Button {
+		case tea.MouseWheelUp:
+			m.mouse(msg.X, msg.Y, -3)
+		case tea.MouseWheelDown:
+			m.mouse(msg.X, msg.Y, 3)
+		}
 	case tea.KeyPressMsg:
 		return m, m.key(msg)
 	case tea.PasteMsg:
@@ -159,7 +169,13 @@ func (m *model) send() tea.Cmd {
 		m.message = "Request in progress · Ctrl+C cancels"
 		return nil
 	}
-	text := string(m.editor.text)
+	var text string
+	if m.terminal() {
+		text = string(m.editor.text)
+	} else {
+		m.editor.scrolled = false
+		text = m.editor.request()
+	}
 	req, err := elastic.Parse(text)
 	if err != nil {
 		m.message = err.Error()
@@ -265,13 +281,6 @@ func (m *model) showDetails() tea.Cmd {
 		defer client.Close()
 		return detailsMsg{id, client.Details(ctx)}
 	}
-}
-
-func modifier() string {
-	if runtime.GOOS == "darwin" {
-		return "Cmd+"
-	}
-	return "Ctrl+"
 }
 
 func shortcut(k tea.KeyPressMsg) string {
@@ -429,7 +438,8 @@ func (m *model) page() int {
 }
 func (m *model) maxOffset() int {
 	if m.terminal() {
-		return max(0, len(m.output)+len(m.editor.lines(max(10, m.w-2), m.page(), true))-m.page())
+		view := m.editor.layout(max(10, m.w-2), m.page(), true)
+		return max(0, len(m.output)+view.limit-view.first-m.page())
 	}
 	return max(0, len(m.output)-m.page())
 }

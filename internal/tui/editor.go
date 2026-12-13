@@ -3,18 +3,29 @@ package tui
 import (
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"esdev/internal/elastic"
 )
 
 // editBuffer stores a rune offset so multibyte text can be moved and deleted.
 type editBuffer struct {
-	text []rune
-	pos  int
+	text     []rune
+	pos      int
+	top      int
+	scrolled bool
 }
 
-func (b *editBuffer) set(s string) { b.text = []rune(s); b.pos = len(b.text) }
+func (b *editBuffer) set(s string) {
+	b.text = []rune(s)
+	b.pos = len(b.text)
+	b.top = 0
+	b.scrolled = false
+}
 func (b *editBuffer) insert(s string) {
+	b.scrolled = false
 	tail := b.text[b.pos:]
 	chars := []rune(s)
 	b.text = append(b.text[:b.pos], append(chars, tail...)...)
@@ -36,6 +47,7 @@ func (b *editBuffer) end() int {
 }
 
 func (b *editBuffer) key(key, text string) {
+	b.scrolled = false
 	switch key {
 	case "left":
 		b.pos = max(0, b.pos-1)
@@ -98,47 +110,124 @@ func (b editBuffer) cursor() string {
 	return before + caret + current + reset + string(after)
 }
 
-func (b editBuffer) lines(width, height int, terminal bool) []string {
-	raw := strings.Split(b.cursor(), "\n")
-	lines := []string{}
-	focus := 0
-	for i, s := range raw {
-		if len(b.text) == 0 {
-			s += paint(dim, " e.g. GET /_cluster/health?pretty")
+// selection is a half-open range of logical lines. A blank line inside
+// a JSON or NDJSON body does not start a new request.
+type selection struct {
+	lines        []string
+	first, limit int
+}
+
+func (b editBuffer) selection() selection {
+	lines := strings.Split(string(b.text), "\n")
+	current := strings.Count(string(b.text[:b.pos]), "\n")
+	block := selection{lines: lines, limit: len(lines)}
+	for i, line := range lines {
+		if !elastic.StartsRequest(line) {
+			continue
 		}
-		if i == 0 {
-			method, path, ok := strings.Cut(s, " ")
-			if ok && !strings.Contains(method, caret) {
-				s = paint(mint, method) + " " + path
-			}
-		} else if before, rest, found := strings.Cut(s, caret); found {
-			current, after, _ := strings.Cut(rest, reset)
-			s = highlight(before) + caret + current + reset + highlight(after)
-		} else {
-			s = highlight(s)
+		if i > current {
+			block.limit = i
+			break
 		}
-		// The wrapping library leaves an escape sequence at the end of the
-		// previous line when its first visible character wraps.
-		wrapped := strings.ReplaceAll(ansi.Hardwrap(s, width-4, true), caret+"\n", "\n"+caret)
-		for j, row := range strings.Split(wrapped, "\n") {
-			if strings.Contains(row, caret) {
-				focus = len(lines)
-			}
-			prefix := paint(border, "  · ")
-			if j == 0 {
-				if terminal {
-					if i == 0 {
-						prefix = paint(mint, " ❯  ")
-					} else {
-						prefix = paint(dim, " …  ")
-					}
-				} else {
-					prefix = paint(dim, number(i+1))
-				}
-			}
-			lines = append(lines, prefix+row+reset)
-		}
+		block.first = i
 	}
-	offset := max(0, focus-height+1)
-	return lines[offset:min(offset+height, len(lines))]
+	return block
+}
+
+func (b editBuffer) request() string {
+	s := b.selection()
+	return strings.TrimSpace(strings.Join(s.lines[s.first:s.limit], "\n"))
+}
+
+const gutter = 4
+
+// Keep the start of each soft-wrapped row in buffer coordinates. Both
+// rendering and mouse hit testing use the same visible rows.
+type editorRow struct {
+	start  int
+	text   string
+	prefix string
+	header bool
+}
+
+type editorView struct {
+	rows         []editorRow
+	first, limit int
+	activeLine   int
+}
+
+func (b editBuffer) layout(width, height int, terminal bool) editorView {
+	s := b.selection()
+	var v editorView
+	focus, start := 0, 0
+	for i, line := range s.lines {
+		header := elastic.StartsRequest(line)
+		prefix := paint(dim, number(i+1))
+		if terminal {
+			prefix = paint(dim, " …  ")
+			if i == 0 {
+				prefix = paint(mint, " ❯  ")
+			}
+		} else if header && i == s.first {
+			prefix = paint(mint, " ▶  ")
+			v.activeLine = i + 1
+		}
+		// Provide one extra cell for a caret just past the last character.
+		end := start + utf8.RuneCountInString(line)
+		if end == b.pos {
+			line += " "
+		}
+		for _, part := range strings.Split(ansi.Hardwrap(line, max(1, width-gutter), true), "\n") {
+			if start <= b.pos {
+				focus = len(v.rows)
+			}
+			v.rows = append(v.rows, editorRow{start, part, prefix, header})
+			start += utf8.RuneCountInString(part)
+			prefix = paint(border, "  · ")
+		}
+		start = end + 1
+	}
+	v.first = min(b.top, max(0, len(v.rows)-height))
+	if !b.scrolled || terminal {
+		v.first = max(focus-height+1, min(v.first, focus))
+	}
+	v.limit = min(v.first+height, len(v.rows))
+	return v
+}
+
+func (v editorView) lines(b editBuffer) []string {
+	lines := make([]string, 0, v.limit-v.first)
+	for _, r := range v.rows[v.first:v.limit] {
+		color := highlight
+		if r.header {
+			color = func(s string) string { return paint(mint, s) }
+		}
+		text := []rune(r.text)
+		pos := b.pos - r.start
+		var line string
+		if pos >= 0 && pos < len(text) {
+			line = color(string(text[:pos])) + caret + string(text[pos]) + reset + color(string(text[pos+1:]))
+		} else {
+			line = color(r.text)
+		}
+		if len(b.text) == 0 {
+			line += paint(dim, " e.g. GET /_cluster/health?pretty")
+		}
+		lines = append(lines, r.prefix+line+reset)
+	}
+	return lines
+}
+
+func (r editorRow) position(column int) int {
+	pos := r.start
+	for rest := r.text; rest != ""; {
+		cluster, width := ansi.FirstGraphemeCluster(rest, ansi.GraphemeWidth)
+		if column < width {
+			break
+		}
+		column -= width
+		pos += utf8.RuneCountInString(cluster)
+		rest = rest[len(cluster):]
+	}
+	return pos
 }
