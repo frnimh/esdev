@@ -1,4 +1,4 @@
-module esdev
+module github.com/frnimh/esdev
 
 go 1.26.0
 

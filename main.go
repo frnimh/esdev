@@ -11,9 +11,9 @@ import (
 	"strings"
 	"syscall"
 
-	"esdev/internal/config"
-	"esdev/internal/elastic"
-	"esdev/internal/tui"
+	"github.com/frnimh/esdev/internal/config"
+	"github.com/frnimh/esdev/internal/elastic"
+	"github.com/frnimh/esdev/internal/tui"
 )
 
 const usage = `esdev — Elasticsearch dev console

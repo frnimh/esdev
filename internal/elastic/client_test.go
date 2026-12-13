@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"esdev/internal/config"
+	"github.com/frnimh/esdev/internal/config"
 )
 
 func TestParse(t *testing.T) {

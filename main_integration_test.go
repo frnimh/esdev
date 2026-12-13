@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"esdev/internal/config"
+	"github.com/frnimh/esdev/internal/config"
 )
 
 // Route the real CLI transport over httptest's in-memory network.

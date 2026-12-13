@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"esdev/internal/config"
+	"github.com/frnimh/esdev/internal/config"
 )
 
 func TestDetails(t *testing.T) {

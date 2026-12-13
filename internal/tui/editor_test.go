@@ -7,7 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"esdev/internal/config"
+	"github.com/frnimh/esdev/internal/config"
 )
 
 func TestRequest(t *testing.T) {

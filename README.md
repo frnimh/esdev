@@ -47,7 +47,16 @@ esdev
 This installs `esdev` under `~/.local/bin` and creates the alias `esddev` if
 that name is free. Put the directory on your PATH or choose another with
 `make install BINDIR="$HOME/go/bin"`. To try it locally, use `go run .` or
-`make build && ./esdev`. Standard `go install .` also installs `esdev`.
+`make build && ./esdev`.
+
+You can also install from GitHub with Go.
+
+```sh
+go install github.com/frnimh/esdev@latest
+esdev
+```
+
+This requires a release newer than `v1.0.5`.
 
 The picker starts with `local` at `http://localhost:9200`. Use ↑/↓ to select,
 **Enter** to open, **a** to add, **e** to edit, or **d** to remove a profile.

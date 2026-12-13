@@ -9,8 +9,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"esdev/internal/config"
-	"esdev/internal/elastic"
+	"github.com/frnimh/esdev/internal/config"
+	"github.com/frnimh/esdev/internal/elastic"
 )
 
 type panel int

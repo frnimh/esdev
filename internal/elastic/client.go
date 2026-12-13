@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"esdev/internal/config"
+	"github.com/frnimh/esdev/internal/config"
 )
 
 type Request struct {

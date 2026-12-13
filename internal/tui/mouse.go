@@ -1,6 +1,6 @@
 package tui
 
-import "esdev/internal/config"
+import "github.com/frnimh/esdev/internal/config"
 
 // Dimensions include the outer frame. The first editor cell is at (5, 2)
 // after the title, border, and four-column gutter.

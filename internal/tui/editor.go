@@ -7,7 +7,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"esdev/internal/elastic"
+	"github.com/frnimh/esdev/internal/elastic"
 )
 
 // editBuffer stores a rune offset so multibyte text can be moved and deleted.
