@@ -4,6 +4,37 @@ A Go console for sending Elasticsearch REST requests directly from the terminal.
 Use the cluster picker and interactive editor, or send one request from a shell
 script. Both paths use the same connection profiles.
 
+## Screenshots
+
+**Request editor and response**
+
+![esdev request editor and response pane](screenshots/devui.png)
+
+<details>
+<summary>Cluster picker, profiles, and other screens</summary>
+
+**Cluster picker**
+
+![Cluster picker](screenshots/home.png)
+
+**New cluster profile**
+
+![New cluster profile form](screenshots/new.png)
+
+**Cluster details**
+
+![Cluster health and node details](screenshots/details.png)
+
+**Settings**
+
+![Layout and keyboard settings](screenshots/settings.png)
+
+**Help**
+
+![Keyboard shortcut help](screenshots/help.png)
+
+</details>
+
 ## Start
 
 With Go 1.26 or newer, run these commands from the project directory.
